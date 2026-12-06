@@ -1035,6 +1035,100 @@ static void ReadConfiguredStorePaths(std::string &outOgPath, std::string &out360
     fclose(f);
 }
 
+static std::string UrlDecodeBasicUI(const std::string &in)
+{
+    std::string out;
+    out.reserve(in.size());
+    for (size_t i = 0; i < in.size(); ++i)
+    {
+        if (in[i] == '%' && i + 2 < in.size())
+        {
+            char hex[3] = { in[i + 1], in[i + 2], '\0' };
+            char *endp = NULL;
+            long val = strtol(hex, &endp, 16);
+            if (endp == hex + 2) { out += (char)val; i += 2; continue; }
+        }
+        out += in[i];
+    }
+    return out;
+}
+
+static bool EndsWithIC_UI(const std::string &str, const char *suffix)
+{
+    size_t sLen = strlen(suffix);
+    if (str.size() < sLen) return false;
+    size_t off = str.size() - sLen;
+    for (size_t i = 0; i < sLen; ++i)
+    {
+        char a = str[off + i], b = suffix[i];
+        if (a >= 'A' && a <= 'Z') a = (char)(a + ('a' - 'A'));
+        if (b >= 'A' && b <= 'Z') b = (char)(b + ('a' - 'A'));
+        if (a != b) return false;
+    }
+    return true;
+}
+
+static bool ContainsIC_UI(const std::string &hay, const std::string &needle)
+{
+    if (needle.empty()) return true;
+    std::string h = hay, n = needle;
+    for (size_t i = 0; i < h.size(); ++i) if (h[i] >= 'A' && h[i] <= 'Z') h[i] = (char)(h[i] + ('a' - 'A'));
+    for (size_t i = 0; i < n.size(); ++i) if (n[i] >= 'A' && n[i] <= 'Z') n[i] = (char)(n[i] + ('a' - 'A'));
+    return h.find(n) != std::string::npos;
+}
+
+static std::vector<GameEntry> ParseArchiveTarListingHtml(const char *html, const std::string &tarBaseUrl, const std::string &filterQuery, const std::string &metaPath, const std::vector<std::string> *extraExts)
+{
+    std::vector<GameEntry> results;
+    if (!html || !html[0]) return results;
+
+    const char *p = html;
+    while ((p = strstr(p, "href=\"")) != NULL)
+    {
+        p += 6;
+        const char *q = strchr(p, '"');
+        if (!q) break;
+        std::string href(p, (size_t)(q - p));
+        p = q + 1;
+
+        if (href.empty() || href[0] == '/' || href[0] == '?' || href[0] == '#' ||
+            href.find("://") != std::string::npos || href == "../" || href[href.size() - 1] == '/')
+            continue;
+
+        std::string decoded = UrlDecodeBasicUI(href);
+        size_t slash = decoded.find_last_of('/');
+        std::string displayName = (slash != std::string::npos) ? decoded.substr(slash + 1) : decoded;
+        if (displayName.empty()) continue;
+        if (!ContainsIC_UI(displayName, filterQuery)) continue;
+
+        std::string fmt;
+        if (EndsWithIC_UI(displayName, ".zip")) fmt = "ZIP";
+        else if (EndsWithIC_UI(displayName, ".7z")) fmt = "7Z";
+        else if (EndsWithIC_UI(displayName, ".rar")) fmt = "RAR";
+        else if (extraExts && !extraExts->empty())
+        {
+            for (size_t ei = 0; ei < extraExts->size(); ++ei)
+            {
+                if (EndsWithIC_UI(displayName, (*extraExts)[ei].c_str())) { fmt = "RAW"; break; }
+            }
+        }
+        else
+        {
+            // Allow common ROM/image files directly inside .tar when no ext filter is set
+            fmt = "RAW";
+        }
+        if (fmt.empty()) continue;
+
+        GameEntry ge;
+        ge.name = displayName;
+        ge.downloadURL = tarBaseUrl + href;
+        ge.fileFormat = fmt;
+        ge.metadataPath = metaPath;
+        results.push_back(ge);
+    }
+    return results;
+}
+
 static bool CheckIfCustomSourceTitleInstalled(const std::string &gameName, const CustomSourceEntry &src, std::string &outWhere)
 {
     if (src.targetExtractionPath.empty()) return false;
@@ -1393,6 +1487,38 @@ main_UI_loop_start:
         for (int i = 0; i < totalRepos; i++) {
             std::string path = hasCustomSource ? activeCustomSource.archiveOrgIds[i] : getURLbyIndex(downloadType, i);
 
+            // Direct bundle (.zip/, .tar/) or open web directory URL ending with '/'
+            bool isDirectDirUrl = (path.size() > 8 &&
+                                   (path.compare(0, 7, "http://") == 0 || path.compare(0, 8, "https://") == 0) &&
+                                   path[path.size() - 1] == '/');
+            if (isDirectDirUrl)
+            {
+                unsigned int h = 2166136261U;
+                for (size_t k = 0; k < path.size(); ++k) { h ^= (unsigned char)path[k]; h *= 16777619U; }
+                char cacheKey[32];
+                _snprintf(cacheKey, sizeof(cacheKey) - 1, "dir_%08X", h);
+                cacheKey[sizeof(cacheKey) - 1] = '\0';
+                std::string cacheName(cacheKey);
+
+                if (!(isCached(cacheName) && loadCache(cacheName, buffer)))
+                {
+                    outputBufferSize = HTML_BUFFER_CAPACITY;
+                    if (downloadFileHTTPS(path, "", buffer, &outputBufferSize, false, dprintf) != 200)
+                    {
+                        dprintf("Download bundle/directory listing failed (%s).\n", path.c_str());
+                        continue;
+                    }
+                    writeCache(cacheName, buffer);
+                }
+
+                std::vector<GameEntry> newList = ParseArchiveTarListingHtml(
+                    buffer, path, gameSearchString, path,
+                    hasCustomSource ? &activeCustomSource.targetExtensions : NULL);
+                list.insert(list.end(), newList.begin(), newList.end());
+                log_printf("Directory/bundle parsed succesfully, %d search results\n", list.size());
+                continue;
+            }
+
             if(!(isCached(path) && loadCache(path, buffer))) {
 
                 outputBufferSize = HTML_BUFFER_CAPACITY; // reset outputBufferSize
@@ -1433,6 +1559,53 @@ main_UI_loop_start:
             log_printf("Failed to get search result selection from user\n");
             free(buffer);
             continue;
+        }
+
+        // If user selected a [TAR] archive, browse its contents on Archive.org without downloading the whole tarball!
+        if (searchSelection.indices.size() == 1)
+        {
+            int firstIdx = searchSelection.indices[0];
+            if (firstIdx >= 0 && firstIdx < (int)list.size() && list[firstIdx].fileFormat == "TAR_DIR")
+            {
+                std::string tarUrl = list[firstIdx].downloadURL;
+                std::string tarMeta = list[firstIdx].metadataPath;
+                ClearConsole();
+                dprintf("Fetching .tar directory listing from Archive.org...\n%s\n", tarUrl.c_str());
+                outputBufferSize = HTML_BUFFER_CAPACITY;
+                int httpCode = downloadFileHTTPS(tarUrl, "", buffer, &outputBufferSize, false, dprintf);
+                if (httpCode != 200)
+                {
+                    dprintf("Failed to fetch .tar listing (HTTP %d).\n", httpCode);
+                    Sleep(1200);
+                    free(buffer);
+                    continue;
+                }
+                std::string tarFilter;
+                OpenKeyboardToString(
+                    XUSER_INDEX_ANY,
+                    &tarFilter,
+                    L"Filter inside .tar (blank = all)",
+                    L"Type game name or leave blank",
+                    L"");
+                std::vector<GameEntry> tarList = ParseArchiveTarListingHtml(
+                    buffer, tarUrl, tarFilter, tarMeta,
+                    hasCustomSource ? &activeCustomSource.targetExtensions : NULL);
+                if (tarList.empty())
+                {
+                    ClearConsole();
+                    dprintf("No matching files found inside .tar archive.\n");
+                    Sleep(1200);
+                    free(buffer);
+                    continue;
+                }
+                list = tarList;
+                searchSelection = ShowSearchResultsUI(list);
+                if (searchSelection.action == SEARCH_RESULT_CANCEL || searchSelection.indices.empty())
+                {
+                    free(buffer);
+                    continue;
+                }
+            }
         }
 
         bool downloadImmediately =

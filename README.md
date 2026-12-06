@@ -32,6 +32,12 @@
 - **Disk Space Guard (10 GiB Floor):** Automatically purges the oldest Stage 1 retry temp folder (promoting it straight to Stage 2 fresh retry) if `game:\` free space drops below 10 GiB.
 - **User Cancels Are Not Errors:** Pausing (`Start`) and canceling (`B`) leaves the item pending in its active queue with its temp folder intact for your next resume.
 
+### Custom Sources (`.zip`, `.7z`, `.rar`, `.tar/` & Open Web Directories)
+- **User-Editable `CustomSources.txt`:** Place a `CustomSources.txt` file next to `X-Store.xex` (see [CustomSources.example.txt](CustomSources.example.txt) for a full template) to add custom Archive.org repos, retro emulator libraries (PS1, NES, SNES, N64, Genesis, GBA, FBNeo, ScummVM, etc.), or local HTTP/HTTPS open directory indexes under **Custom Sources** in the main menu.
+- **Direct `.zip/` & `.tar/` Bundle Browsing:** Pointing a `url` directly at an Archive.org `.zip/` or `.tar/` bundle (ending with `/`) caches its directory listing and lets you search and download **individual ROMs** directly — without downloading a 40+ GB bundle. Selecting any `[TAR]` entry in search results also lets you browse its contents on-demand.
+- **FATX-Safe Extraction & Multi-Disc Merging:** Automatically shortens >40-char FATX filenames while preserving extensions and `(TNN)` track numbers, rewrites `.cue` `FILE "..."` references to match, and merges `(Disc 1)` / `(Disc 2)` into the same game subfolder.
+- **Persistent Download History (`game:\downloaded_history.txt`):** Logs completed Archive.org item keys so X-Store prompts **"Already Downloaded"** at queue time even if extracted files are later moved or renamed.
+
 ---
 
 ## Requirements

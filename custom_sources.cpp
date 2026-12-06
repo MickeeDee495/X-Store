@@ -41,10 +41,21 @@ std::string ExtractArchiveOrgIdCS(const std::string &rawUrl) {
     std::string u = StripQuotesCS(rawUrl);
     size_t q = u.find('?');
     if (q != std::string::npos) u = u.substr(0, q);
+    if (u.empty()) return "";
+
+    // Preserve direct bundle/directory URLs ending with '/' (e.g. .../NES.zip/, .../pack.tar/, http://server/roms/)
+    std::string lu = ToLowerCS(u);
+    if ((lu.find("http://") == 0 || lu.find("https://") == 0) && u[u.size() - 1] == '/') {
+        if (lu.find(".zip/") != std::string::npos || lu.find(".tar/") != std::string::npos ||
+            lu.find("archive.org") == std::string::npos) {
+            return TrimWhitespaceCS(u);
+        }
+    }
+
     while (!u.empty() && (u[u.size() - 1] == '/' || u[u.size() - 1] == '\\')) u.resize(u.size() - 1);
     if (u.empty()) return "";
 
-    std::string lu = ToLowerCS(u);
+    lu = ToLowerCS(u);
     const char *markers[] = { "/download/", "/details/", "/metadata/" };
     for (int i = 0; i < 3; ++i) {
         size_t pos = lu.find(markers[i]);

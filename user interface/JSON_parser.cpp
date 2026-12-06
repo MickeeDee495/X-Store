@@ -113,6 +113,8 @@ std::vector<GameEntry> parse_JSON_search_results(const char *JSON_text_buffer, c
                 normFmt = "7Z";
             } else if (EndsWithIC(nameStr, ".rar") || EqualsIC(rawFmt, "RAR")) {
                 normFmt = "RAR";
+            } else if (EndsWithIC(nameStr, ".tar")) {
+                normFmt = "TAR_DIR";
             } else if (extraExtensions && !extraExtensions->empty()) {
                 for (size_t ei = 0; ei < extraExtensions->size(); ++ei) {
                     if (EndsWithIC(nameStr, (*extraExtensions)[ei])) {
@@ -126,8 +128,13 @@ std::vector<GameEntry> parse_JSON_search_results(const char *JSON_text_buffer, c
                 continue;
 
             GameEntry game;
-            game.name = nameStr;
-            game.downloadURL = gameDownloadURLBase + std::string("/") + UrlEncodeQuery(game.name);
+            if (normFmt == "TAR_DIR") {
+                game.name = "[TAR] " + nameStr;
+                game.downloadURL = std::string("https://archive.org/download/") + std::string(metadataPath) + "/" + UrlEncodeQuery(nameStr) + "/";
+            } else {
+                game.name = nameStr;
+                game.downloadURL = gameDownloadURLBase + std::string("/") + UrlEncodeQuery(game.name);
+            }
             game.fileFormat = normFmt;
             game.metadataPath.assign(metadataPath); // where the game was found
 
