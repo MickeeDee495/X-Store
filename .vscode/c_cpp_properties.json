@@ -4,15 +4,15 @@
             "name": "Xbox360",
             "includePath": [
                 "${workspaceFolder}/**",
-                "C:/Users/User/Documents/Project/xbox360-dev/sdk-xdk/XDK/include/xbox",
-                "C:/Users/User/Documents/Project/xbox360-dev/sdk-xdk/XDK/TechPreview/Jul12Compiler/include/xbox"
+                "${env:XEDK}/include/xbox",
+                "${workspaceFolder}/../sdk-xdk/XDK/include/xbox"
             ],
             "defines": [
                 "NDEBUG",
                 "_XBOX",
                 "XBOX"
             ],
-            "compilerPath": "C:/Users/User/Documents/Project/xbox360-dev/sdk-compiler/cl.exe",
+            "compilerPath": "",
             "cStandard": "c11",
             "cppStandard": "c++03",
             "intelliSenseMode": "windows-msvc-x86"
