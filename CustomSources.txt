@@ -1,0 +1,35 @@
+# X-Store Custom Sources
+# Lines starting with # or ; are comments.
+# Each [Section Name] becomes a menu item under Custom Sources.
+#
+# Keys:
+#   console   = PS1 | GBA | NES | SNES | N64 | SCUMMVM | XBOX | XBOX360 | etc.
+#   path      = destination folder (Hdd:\ or Hdd1:\ both map to the internal HDD)
+#   subfolder = yes | no (default: yes; groups extracted files into path\<GameName>\)
+#   ext       = OPTIONAL comma-separated extensions (e.g. .chd, .gba, .zip)
+#               - Omit ext (or leave blank) to extract ALL files & subfolders (great for ScummVM/PS1)
+#               - Listing .zip/.7z/.rar in ext keeps that archive as-is instead of extracting it
+#   url       = Archive.org repo URL or ID (repeat for multiple parts)
+
+[Playstation Games]
+console   = PS1
+path      = Hdd:\ROMS\PS1
+subfolder = yes
+url       = https://archive.org/download/sony_playstation_part1
+url       = https://archive.org/download/sony_playstation_part2
+url       = https://archive.org/download/sony_playstation_part3
+url       = https://archive.org/download/sony_playstation_part4
+url       = https://archive.org/download/sony_playstation_part5
+
+# [ScummVM Games]
+# console   = SCUMMVM
+# path      = Hdd:\ROMS\ScummVM
+# subfolder = yes
+# url       = https://archive.org/download/example_scummvm_repo
+
+# [Gameboy Advance Games]
+# console   = GBA
+# ext       = .gba, .zip
+# path      = Hdd:\ROMS\GBA
+# subfolder = no
+# url       = https://archive.org/download/example_gba_repo
